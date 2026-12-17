@@ -34,6 +34,16 @@
       "import": "./dist/index.js",
       "require": "./dist/index.cjs"
     },
+    "./core": {
+      "types": "./dist/core/index.d.ts",
+      "import": "./dist/core/index.js",
+      "require": "./dist/core/index.cjs"
+    },
+    "./builder": {
+      "types": "./dist/builder/index.d.ts",
+      "import": "./dist/builder/index.js",
+      "require": "./dist/builder/index.cjs"
+    },
     "./adapters/html": {
       "types": "./dist/adapters/html.d.ts",
       "import": "./dist/adapters/html.js",
@@ -60,6 +70,7 @@
     "typecheck": "tsc --noEmit && tsc -p tsconfig.test.json",
     "check:adapters": "node test-fixtures/adapters/check.mjs",
     "check:zod4-types": "node test-fixtures/zod4-types/check.mjs",
+    "check:core-node": "node test-fixtures/core-node/check.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "clean": "rimraf dist"
@@ -73,7 +84,19 @@
     "zod": ">=3.25"
   },
   "peerDependenciesMeta": {
+    "@hookform/resolvers": {
+      "optional": true
+    },
     "@modelcontextprotocol/sdk": {
+      "optional": true
+    },
+    "react": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-hook-form": {
       "optional": true
     }
   },

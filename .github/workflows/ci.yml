@@ -57,11 +57,13 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
 
-      - name: Test
-        run: npm test
-
+      # build first: some tests read dist/ (CLI, MCP over stdio, the
+      # React-free entries) and skip without it
       - name: Build
         run: npm run build
+
+      - name: Test
+        run: npm test
 
       # the harness pins its own React 18 types; dist/ must resolve the same
       # React types, so it runs in the lockfile set only (as in release.yml)
@@ -72,3 +74,7 @@ jobs:
       # the published .d.ts files, consumed with Zod 4 and skipLibCheck off
       - name: Built declarations typecheck with Zod 4
         run: npm run check:zod4-types
+
+      # schema-form-engine/core in a folder with only zod installed
+      - name: Core entry runs without React
+        run: npm run check:core-node

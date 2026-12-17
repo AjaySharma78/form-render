@@ -2,7 +2,39 @@
 
 ## 2.2.0 (unreleased)
 
+> **Apps that use `FormRender` must list `react`, `react-dom`,
+> `react-hook-form` and `@hookform/resolvers` in their own dependencies.**
+> These are now optional peer dependencies, so npm 7+ no longer installs them
+> automatically. An app that relied on that auto-install fails to build with
+> "Cannot find module 'react-hook-form'" (or similar) until it adds them:
+> `npm i react react-dom react-hook-form @hookform/resolvers`.
+> `zod` stays a required peer. This lets a server that only uses
+> `schema-form-engine/core` install just `zod`.
+
+### Changed
+- `react`, `react-dom`, `react-hook-form` and `@hookform/resolvers` are marked
+  optional in `peerDependenciesMeta` (see the note above).
+
 ### Added
+- **`schema-form-engine/core`**: a React-free entry (ESM, CJS, types, no
+  `"use client"`) with `compileZod`, `validateSchema`, `buildDefaults`,
+  `emptyRowFor`, `getSteps`, `allFields`, `diffSchemas`, the condition helpers,
+  `getPath`/`setPath`, `coerceByType`, `applyMask`/`stripMask`, `defineSchema`
+  and the types, so a server can check forms and answers without React. A test
+  walks the built files and every chunk they import and fails on any import of
+  `react`, `react-dom`, `react-hook-form` or `@hookform/resolvers`, and
+  `npm run check:core-node` runs it in a folder where only `zod` is installed.
+  The main entry exports the same names as before.
+- **`schema-form-engine/builder`**: the visual builder's logic, moved from the
+  docs site and published without React (ESM, CJS, types): field ops
+  (add / update / move / rename with reference cascade / remove with pruning),
+  step ops, single ⇄ multi-step snapshots, condition-tree ops, serialization
+  and undo history. New: `duplicateField(schema, at)` puts a deep copy right
+  after the original with a new unique name (`emailCopy`, `emailCopy2`, …),
+  re-points self-references to the copy and adds it to an explicit layout or
+  section that lists the original. Same React-import test as `core`.
+- CI builds before testing, so the tests that read `dist/` (CLI, MCP over
+  stdio, entry checks) run instead of being skipped.
 - **`yesno` field type**: a Yes/No question whose value is `true`, `false` or
   empty (unanswered). It starts empty; `required` refuses empty and accepts both
   answers; conditions such as `{ "is": false }` never match an unanswered

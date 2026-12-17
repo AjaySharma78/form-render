@@ -1,0 +1,10 @@
+{
+  "name": "core-node-harness",
+  "private": true,
+  "description": "A Node server that uses schema-form-engine/core with ONLY zod installed (no react, react-dom, react-hook-form or @hookform/resolvers). Runs the built ESM and CJS files and typechecks a consumer. Run via `npm run check:core-node` in the package root.",
+  "type": "module",
+  "devDependencies": {
+    "typescript": "^5.6.3",
+    "zod": "^4.0.0"
+  }
+}
