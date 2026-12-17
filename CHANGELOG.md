@@ -3,6 +3,24 @@
 ## 2.2.0 (unreleased)
 
 ### Added
+- **`yesno` field type**: a Yes/No question whose value is `true`, `false` or
+  empty (unanswered). It starts empty; `required` refuses empty and accepts both
+  answers; conditions such as `{ "is": false }` never match an unanswered
+  question. Rendered as a two-choice radio group by the html adapter and every
+  template (shadcn, MUI, antd, Chakra, Mantine). Typed by `InferValues` as
+  `boolean`, listed in `schema.json`, the AI prompt and the MCP reference, and
+  treated by `diffSchemas` as the same value shape as `switch`/`checkbox`.
+  `switch` and `checkbox` are unchanged.
+- **`settings.strictOptions`**: refuse `select`/`radio`/`multiselect` values
+  that are not a declared option (also in array rows; fields with
+  `optionsSource` and hidden fields are skipped). Off by default.
+- **`FieldComponentProps.required`**: field components now receive whether the
+  field is currently required (for `aria-required`). Optional, additive.
+- **`CompiledSchema`** type export: the declared return type of `compileZod`.
+- CI runs typecheck, tests, build and the adapter check against React 18 +
+  Zod 3.25 + `@hookform/resolvers` 5 and React 19 + Zod 4 +
+  `@hookform/resolvers` 7, and `npm run check:zod4-types` typechecks the built
+  declarations with Zod 4 and `skipLibCheck: false`.
 - **Chakra UI v3 adapter** (`form-render add chakra`): full slot set — controls,
   FieldWrapper, clickable Stepper, ArrayField/ArrayItem, Review. Native date
   inputs (Chakra ships no picker; header comment covers swapping one in).
@@ -16,6 +34,26 @@
   `docs/react-native.md` (RN investigation: headless render mode targeted at v3).
 
 ### Fixed
+- **Custom field types accept any value.** An unknown `type` compiled to
+  `z.string()`, so a custom `photo` field holding `["id1", "id2"]` was refused.
+  Now any value passes; `required` still applies (an empty list is empty),
+  `minItems`/`maxItems` apply to lists and text rules to text.
+- **`validateSchema` reports broken validation rules** instead of letting them
+  fail later: rules that are not `{ value, message }` (e.g. `"min": 0`, which
+  made every number fail with `expected number to be <=NaN`), `required`/`email`/
+  `url` that are not `{ message }`, non-finite number values, a `pattern` that
+  does not compile, `min` > `max` (and `minLength`/`minItems` likewise), choice
+  fields without `options` or `optionsSource`, and duplicate option values. In
+  development `<FormRender>` logs these with `console.warn` rather than
+  throwing, so forms that rendered on 2.1.0 keep rendering. Note that
+  `form-render validate`, the MCP `validate_form_schema` tool and
+  `generateFormSchema` now reject such schemas.
+- **Zod 4 types**: `compileZod`'s published declaration mentioned
+  `z.ZodEffects`, which Zod 4 removed. It now returns
+  `CompiledSchema = z.ZodType<FormValues, any, any>`, which exists in Zod 3.25
+  and Zod 4 and is accepted by `zodResolver` under both. Code that called
+  Zod 3 `ZodEffects`-only methods (e.g. `.innerType()`) on the result needs a cast.
+- React 19 types: `useRef` calls pass an explicit initial value.
 - shadcn template: `toAccept` now takes `readonly string[]` (matches
   `Field.accept`) — caught by the new harness.
 

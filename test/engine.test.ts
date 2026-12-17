@@ -23,7 +23,7 @@ const schema: FormSchema = {
       validation: { min: { value: 1, message: "min" }, max: { value: 65535, message: "max" } },
     },
     { name: "email", type: "email", validation: { email: { message: "bad email" } } },
-    { name: "tags", type: "multiselect" },
+    { name: "tags", type: "multiselect", options: [{ value: "a", label: "A" }] },
     { name: "pw", type: "password" },
     { name: "cpw", type: "password" },
   ],

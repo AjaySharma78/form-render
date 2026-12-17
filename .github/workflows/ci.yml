@@ -7,7 +7,21 @@ on:
 
 jobs:
   build:
+    name: ${{ matrix.name }}
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the versions in package-lock.json
+          - name: React 18 · Zod 3.25 · resolvers 5
+            install: ""
+            expect: "react@18 react-dom@18 zod@3 @hookform/resolvers@5"
+            adapters: true
+          - name: React 19 · Zod 4 · resolvers 7
+            install: "react@^19 react-dom@^19 zod@^4 @hookform/resolvers@^7 @types/react@^19 @types/react-dom@^19"
+            expect: "react@19 react-dom@19 zod@4 @hookform/resolvers@7"
+            adapters: false
     steps:
       - uses: actions/checkout@v5
 
@@ -19,6 +33,27 @@ jobs:
       - name: Install
         run: npm ci
 
+      - name: Swap peer versions
+        if: matrix.install != ''
+        run: npm install --no-save --no-audit --no-fund ${{ matrix.install }}
+
+      - name: Check peer versions
+        env:
+          EXPECT: ${{ matrix.expect }}
+        run: |
+          node -e '
+            let bad = 0;
+            for (const want of process.env.EXPECT.split(" ")) {
+              const at = want.lastIndexOf("@");
+              const name = want.slice(0, at), major = want.slice(at + 1);
+              const got = require(`./node_modules/${name}/package.json`).version;
+              const ok = got.split(".")[0] === major;
+              console.log(`${ok ? "✔" : "✖"} ${name} ${got} (want ${major}.x)`);
+              if (!ok) bad++;
+            }
+            process.exit(bad);
+          '
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -27,3 +62,13 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      # the harness pins its own React 18 types; dist/ must resolve the same
+      # React types, so it runs in the lockfile set only (as in release.yml)
+      - name: Adapter templates compile
+        if: matrix.adapters
+        run: npm run check:adapters
+
+      # the published .d.ts files, consumed with Zod 4 and skipLibCheck off
+      - name: Built declarations typecheck with Zod 4
+        run: npm run check:zod4-types

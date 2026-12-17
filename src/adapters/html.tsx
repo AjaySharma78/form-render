@@ -238,6 +238,44 @@ function RadioGroup(p: FieldComponentProps<string | number>) {
 }
 
 /**
+ * Yes/No question: two native radios (arrow keys move between them, Space
+ * picks) in a labelled radiogroup. Neither is checked until the person answers.
+ */
+function YesNoInput(p: FieldComponentProps<boolean | null | undefined>) {
+  const { field, t } = p;
+  const choices = [
+    { value: true, label: t("Yes") },
+    { value: false, label: t("No") },
+  ];
+  return (
+    <div
+      id={p.id}
+      className={cn("fr-control fr-yesno", field.className, field.classNames?.control)}
+      role="radiogroup"
+      aria-labelledby={field.label ? `${p.id}-label` : undefined}
+      aria-required={p.required || undefined}
+      aria-invalid={p.error ? true : undefined}
+      aria-describedby={p.describedBy}
+    >
+      {choices.map((c) => (
+        <label key={String(c.value)} className="fr-yesno-option">
+          <input
+            type="radio"
+            name={p.id}
+            value={String(c.value)}
+            checked={p.value === c.value}
+            disabled={p.disabled || field.readOnly}
+            onChange={() => p.onChange(c.value)}
+            onBlur={p.onBlur}
+          />
+          <span>{c.label}</span>
+        </label>
+      ))}
+    </div>
+  );
+}
+
+/**
  * File field. Selection only — holds File objects in form state; uploading is
  * the consumer's job at submit time. Stays dependency-free (no react-dropzone):
  * a native input for click/keyboard + a drop target on the wrapper, with a
@@ -352,6 +390,7 @@ export const htmlComponents: ComponentMap = {
   select: SelectDispatch,
   multiselect: MultiSelectInput,
   radio: RadioGroup,
+  yesno: YesNoInput,
   file: FileInput,
   hidden: HiddenInput,
 } as ComponentMap;

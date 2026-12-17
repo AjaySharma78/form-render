@@ -170,6 +170,29 @@ function AntRadio(p: FieldComponentProps<string | number>) {
   );
 }
 
+/** yesno: true | false | empty (unanswered) ↔ the radio group's string value */
+const yesNoToString = (v: unknown) => (v === true ? "yes" : v === false ? "no" : "");
+
+function AntYesNo(p: FieldComponentProps<boolean | null | undefined>) {
+  return (
+    <Radio.Group
+      id={p.id}
+      optionType="button"
+      buttonStyle="solid"
+      aria-labelledby={`${p.id}-label`}
+      aria-required={p.required || undefined}
+      value={yesNoToString(p.value) || undefined}
+      disabled={p.disabled}
+      onChange={(e) => p.onChange(e.target.value === "yes")}
+      onBlur={p.onBlur}
+      options={[
+        { value: "yes", label: p.t("Yes") },
+        { value: "no", label: p.t("No") },
+      ]}
+    />
+  );
+}
+
 /** Selection-only file input; engine uploads (Field.upload) show via p.uploads. */
 function AntFile(p: FieldComponentProps<File | File[] | undefined>) {
   const files = Array.isArray(p.value) ? p.value : p.value ? [p.value] : [];
@@ -220,6 +243,7 @@ export const antdComponents: ComponentMap = {
   select: AntSelect,
   multiselect: AntSelect,
   radio: AntRadio,
+  yesno: AntYesNo,
   file: AntFile,
   hidden: AntHidden,
 } as ComponentMap;

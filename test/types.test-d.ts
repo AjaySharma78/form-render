@@ -115,3 +115,16 @@ const stepped = defineSchema({
 type SteppedValues = InferValues<typeof stepped>;
 expectTypeOf<SteppedValues["first"]>().toEqualTypeOf<string>();
 expectTypeOf<SteppedValues["second"]>().toEqualTypeOf<number | undefined>();
+
+// ── yesno: boolean, optional unless required ──
+const yn = defineSchema({
+  id: "yn",
+  version: 1,
+  fields: [
+    { name: "safe", type: "yesno", validation: { required: { message: "Answer" } } },
+    { name: "extra", type: "yesno" },
+  ],
+});
+type YN = InferValues<typeof yn>;
+expectTypeOf<YN["safe"]>().toEqualTypeOf<boolean>();
+expectTypeOf<YN["extra"]>().toEqualTypeOf<boolean | undefined>();

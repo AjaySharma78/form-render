@@ -17,7 +17,8 @@
  *
  * Rules: `validation.required` makes a key non-optional; action fields
  * (button/submit/reset/image) are excluded; select/radio/multiselect narrow to
- * their literal option values when options are declared inline; unknown custom
+ * their literal option values when options are declared inline; `yesno` is a
+ * boolean (optional unless required — it starts unanswered); unknown custom
  * field types infer as `unknown`.
  */
 import type { FormSchema } from "./types";
@@ -73,7 +74,7 @@ type FieldValueOf<F> = F extends { type: "array"; item: { fields: readonly (infe
   ? FieldsValues<Exclude<RF, { type: ActionType }>>[] // rows recurse
   : F extends { type: "number" | "range" }
     ? number
-    : F extends { type: "checkbox" | "switch" }
+    : F extends { type: "checkbox" | "switch" | "yesno" }
       ? boolean
       : F extends { type: "multiselect" }
         ? OptionValueOf<F>[]

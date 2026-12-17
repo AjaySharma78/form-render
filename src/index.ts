@@ -8,6 +8,7 @@ export { defaultSlots } from "./components/defaultSlots";
 
 // Compilation / utilities (advanced use)
 export { compileZod } from "./compile/zod";
+export type { CompiledSchema } from "./compile/zod";
 export { buildDefaults, emptyRowFor } from "./compile/defaults";
 export { validateSchema } from "./compile/validate";
 export { getSteps, allFields } from "./compile/schema-utils";

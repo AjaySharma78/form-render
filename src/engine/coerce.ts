@@ -24,6 +24,15 @@ function toOptionValue(field: Field, value: unknown): unknown {
  * value still validates/serializes correctly.
  */
 export function coerceByType(field: Field, value: unknown): unknown {
+  if (field.type === "yesno") {
+    // adapters whose radios only carry strings may hand back "true"/"false";
+    // a cleared answer becomes null (empty) — undefined would make RHF snap
+    // back to the field's default
+    if (value === "true") return true;
+    if (value === "false") return false;
+    if (value === "" || value === undefined) return null;
+    return value;
+  }
   if (NUMERIC_TYPES.has(field.type)) {
     if (value === "" || value === null || value === undefined) return "";
     const n = Number(value);

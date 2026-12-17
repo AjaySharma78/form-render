@@ -164,6 +164,7 @@ function FieldRendererImpl({ field, namePrefix }: { field: Field; namePrefix?: s
                 mask && typeof rhf.value === "string" ? applyMask(rhf.value, mask) : rhf.value
               }
               disabled={disabled}
+              required={required}
               error={error}
               validating={validating}
               optionsState={field.optionsSource ? optionsState : undefined}

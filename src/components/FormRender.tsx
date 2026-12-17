@@ -4,7 +4,7 @@ import { FormProvider, useForm, useFormContext, useWatch } from "react-hook-form
 import type { Resolver } from "react-hook-form";
 import { buildDefaults } from "../compile/defaults";
 import { allFields, getSteps, isActionField } from "../compile/schema-utils";
-import { validateSchema } from "../compile/validate";
+import { collectSchemaProblems, schemaError } from "../compile/validate";
 import { compileZod } from "../compile/zod";
 import { createAsyncRegistry, ensureAsyncValid, mergeAsyncErrors } from "../engine/async";
 import { evaluateVisibility, extractDeps } from "../engine/condition";
@@ -122,9 +122,13 @@ export function FormRender<TValues extends FormValues = FormValues>({
   slots,
 }: FormRenderProps<TValues>) {
   const mergedSlots = useMemo<FormSlots>(() => ({ ...defaultSlots, ...slots }), [slots]);
-  // dev-time schema sanity check (duplicate names, unknown refs)
+  // dev-time schema sanity check. Problems 2.1.0 already threw on still throw;
+  // the rule checks added later only warn, so forms that rendered keep rendering.
   useMemo(() => {
-    if (process.env.NODE_ENV !== "production") validateSchema(schema);
+    if (process.env.NODE_ENV === "production") return;
+    const { errors, ruleErrors } = collectSchemaProblems(schema);
+    if (errors.length) throw schemaError(schema, errors);
+    if (ruleErrors.length) console.warn(schemaError(schema, ruleErrors).message);
   }, [schema]);
 
   const asyncRegistry = useMemo(createAsyncRegistry, []);
@@ -533,7 +537,7 @@ function usePersistence(
   migrate.current = migrateDraft;
   // hook-scoped so clearDraft can cancel an in-flight debounced write —
   // otherwise a pending timer could resurrect the draft right after clearing
-  const writeTimer = useRef<ReturnType<typeof setTimeout>>();
+  const writeTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
   useEffect(() => {
     if (mode === "none" || typeof window === "undefined") return;
