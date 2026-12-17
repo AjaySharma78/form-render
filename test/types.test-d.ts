@@ -128,3 +128,17 @@ const yn = defineSchema({
 type YN = InferValues<typeof yn>;
 expectTypeOf<YN["safe"]>().toEqualTypeOf<boolean>();
 expectTypeOf<YN["extra"]>().toEqualTypeOf<boolean | undefined>();
+
+// ── onSubmit stays required; field event props are optional ──
+import type { FormRenderProps } from "../src/components/FormRender";
+// @ts-expect-error onSubmit is required
+const noSubmit: FormRenderProps = { schema: yn, components: {} };
+void noSubmit;
+const withEvents: FormRenderProps = {
+  schema: yn,
+  components: {},
+  onSubmit: () => {},
+  onFieldChange: (name: string, value: unknown) => void [name, value],
+  onFieldBlur: (name: string, value: unknown, error: string | undefined) => void [name, value, error],
+};
+void withEvents;

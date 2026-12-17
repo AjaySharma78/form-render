@@ -3,7 +3,7 @@ import { Controller, useFieldArray, useFormContext } from "react-hook-form";
 import type { Field, FieldComponentProps } from "../types";
 import { emptyRowFor } from "../compile/defaults";
 import { useAsyncValidator } from "../engine/async";
-import { coerceByType } from "../engine/coerce";
+import { coerceByType, eventValue } from "../engine/coerce";
 import { applyMask, stripMask } from "../engine/mask";
 import { useComputedField, useFieldEffects } from "../engine/useComputed";
 import { useFieldOptions } from "../engine/useFieldOptions";
@@ -35,10 +35,12 @@ function ArrayFieldRenderer({
   name: string;
   disabled: boolean;
 }) {
-  const { control, getFieldState, formState } = useFormContext();
-  const { t, slots } = useFormRenderContext();
+  const { control, getFieldState, formState, getValues } = useFormContext();
+  const { t, slots, fieldEvents } = useFormRenderContext();
   const { ArrayField, ArrayItem } = slots;
   const { fields: rows, append, remove, move } = useFieldArray({ control, name });
+  // a row added, removed or moved by the person → one change for the whole list
+  const rowsChanged = () => fieldEvents.change(name, getValues(name));
 
   const min = field.validation?.minItems?.value ?? 0;
   const max = field.validation?.maxItems?.value ?? Infinity;
@@ -59,7 +61,14 @@ function ArrayFieldRenderer({
       description={field.description ? t(field.description) : undefined}
       error={error}
       count={rows.length}
-      onAdd={canAdd ? () => append(emptyRowFor(field)) : undefined}
+      onAdd={
+        canAdd
+          ? () => {
+              append(emptyRowFor(field));
+              rowsChanged();
+            }
+          : undefined
+      }
       addLabel={t(field.addText ?? "Add")}
     >
       {rows.map((row, i) => (
@@ -67,11 +76,30 @@ function ArrayFieldRenderer({
           key={row.id}
           index={i}
           count={rows.length}
-          onRemove={canRemove ? () => remove(i) : undefined}
+          onRemove={
+            canRemove
+              ? () => {
+                  remove(i);
+                  rowsChanged();
+                }
+              : undefined
+          }
           removeLabel={t(field.removeText ?? "Remove")}
-          onMoveUp={field.sortable && !disabled && i > 0 ? () => move(i, i - 1) : undefined}
+          onMoveUp={
+            field.sortable && !disabled && i > 0
+              ? () => {
+                  move(i, i - 1);
+                  rowsChanged();
+                }
+              : undefined
+          }
           onMoveDown={
-            field.sortable && !disabled && i < rows.length - 1 ? () => move(i, i + 1) : undefined
+            field.sortable && !disabled && i < rows.length - 1
+              ? () => {
+                  move(i, i + 1);
+                  rowsChanged();
+                }
+              : undefined
           }
         >
           <FieldGrid
@@ -86,7 +114,7 @@ function ArrayFieldRenderer({
 }
 
 function FieldRendererImpl({ field, namePrefix }: { field: Field; namePrefix?: string }) {
-  const { control } = useFormContext();
+  const { control, getFieldState, getValues } = useFormContext();
   const {
     components,
     resolvers,
@@ -98,6 +126,7 @@ function FieldRendererImpl({ field, namePrefix }: { field: Field; namePrefix?: s
     hiddenValues,
     t,
     slots,
+    fieldEvents,
   } = useFormRenderContext();
   const Wrapper = slots.FieldWrapper;
   const name = namePrefix ? `${namePrefix}.${field.name}` : field.name;
@@ -171,16 +200,29 @@ function FieldRendererImpl({ field, namePrefix }: { field: Field; namePrefix?: s
               describedBy={describedBy}
               uploads={uploads}
               t={t}
-              onChange={(v: unknown) =>
-                rhf.onChange(
+              onChange={(v: unknown) => {
+                const next =
                   mask && typeof v === "string"
                     ? stripMask(v, mask)
-                    : coerceByType(fieldWithOptions, v),
-                )
-              }
+                    : coerceByType(fieldWithOptions, v);
+                rhf.onChange(next);
+                fieldEvents.change(name, eventValue(field, next));
+              }}
               onBlur={() => {
-                rhf.onBlur();
+                // RHF's blur handler returns its validation promise (7.45+);
+                // report the error the field shows once that has settled. If a
+                // version returns nothing, or the promise rejects, still report
+                // the name and value (the error is then whatever is shown now).
+                const validated: unknown = rhf.onBlur();
                 runAsync();
+                if (!fieldEvents.wantsBlur()) return;
+                const report = () =>
+                  fieldEvents.blur(
+                    name,
+                    eventValue(field, getValues(name)),
+                    getFieldState(name).error?.message,
+                  );
+                void Promise.resolve(validated).then(report, report);
               }}
             />
           </Wrapper>

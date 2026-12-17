@@ -16,6 +16,19 @@
   optional in `peerDependenciesMeta` (see the note above).
 
 ### Added
+- **`onFieldChange(name, value)` and `onFieldBlur(name, value, error)`** props
+  on `FormRender`, to save each answer as it is given. Values are final (mask
+  removed, type converted); row fields report their full path
+  (`contacts.0.phone`); adding, removing or moving a row reports the array
+  once with the whole list; `error` is the message the field shows after its
+  blur validation (tested on react-hook-form 7.45.0, 7.81.0 and 7.93.0; if a
+  version's blur handler returned no promise, or it rejected, `onFieldBlur`
+  would still fire with the name and value). Values written by computed fields
+  or effects are not reported, and answers saved for questions that later
+  become hidden stay saved: see the README. Not called on mount, for defaults, for `values` changes,
+  draft restores or engine-written values. The callbacks reach fields through
+  a stable dispatcher, so new functions on each render re-render nothing.
+  `onSubmit` stays required.
 - **`schema-form-engine/core`**: a React-free entry (ESM, CJS, types, no
   `"use client"`) with `compileZod`, `validateSchema`, `buildDefaults`,
   `emptyRowFor`, `getSteps`, `allFields`, `diffSchemas`, the condition helpers,

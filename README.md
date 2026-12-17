@@ -435,6 +435,80 @@ next = renameField(next, { loc: ROOT, index: 1 }, "backupEmail").schema;
 to itself follow the copy, and an explicit `layout` or section that lists the
 original also lists the copy.
 
+## Saving each answer as it is given
+
+`onSubmit` gives all values at the end. To save every answer on its own (a
+field worker on a phone may never reach the end), add `onFieldChange` and/or
+`onFieldBlur`:
+
+```tsx
+import { useRef } from "react";
+import { FormRender, type FormSchema } from "schema-form-engine";
+import { htmlComponents } from "schema-form-engine/adapters/html";
+
+function InspectionForm({ schema, inspectionId }: { schema: FormSchema; inspectionId: string }) {
+  const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const save = (name: string, value: unknown) =>
+    fetch(`/api/inspections/${inspectionId}/answers/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value }),
+    });
+
+  return (
+    <FormRender
+      schema={schema}
+      components={htmlComponents}
+      // typing calls this on every key: save once the person pauses
+      onFieldChange={(name, value) => {
+        clearTimeout(pending.current.get(name));
+        pending.current.set(name, setTimeout(() => save(name, value), 600));
+      }}
+      // leaving the field saves straight away (and cancels the pending save)
+      onFieldBlur={(name, value, error) => {
+        clearTimeout(pending.current.get(name));
+        pending.current.delete(name);
+        if (!error) void save(name, value);
+      }}
+      onSubmit={() => {
+        void fetch(`/api/inspections/${inspectionId}/complete`, { method: "POST" });
+      }}
+    />
+  );
+}
+```
+
+(The same code is in [`examples/save-each-answer.tsx`](./examples/save-each-answer.tsx).)
+On the server, check each answer with
+[`schema-form-engine/core`](#checking-forms-on-a-server-schema-form-enginecore).
+
+- **`onFieldChange(name, value)`** runs after the person changes a field.
+  **`onFieldBlur(name, value, error)`** runs when they leave it, after its
+  validation has run; `error` is the message the field shows now, or
+  `undefined` (so with `validateOn: "onSubmit"` it stays `undefined` until the
+  first submit). Async validation reports later and is not included.
+- `value` is final: the mask is removed and the type converted (`42`, not
+  `"42"`; an emptied number is `undefined`; `yesno` gives `true`/`false`).
+- Inside array rows `name` is the full path, e.g. `contacts.0.phone`. Adding,
+  removing or moving a row calls `onFieldChange` once, with the array's name
+  and the whole list.
+- Neither is called on mount, for default values, when the `values` prop
+  changes, when a draft is restored, or for values the engine writes itself
+  (computed fields, effects, the reset button).
+- **Values written by computed fields or effects are not reported.**
+  `onFieldChange` is not called for them, so an app that saves one answer at
+  a time must save those values itself (read them with `onSubmit` or from its
+  own state) or recompute them on the server from the saved answers.
+- **Hidden questions keep their saved answer.** When a question becomes
+  hidden (its `visibleWhen` stops matching), the answer already saved for it
+  stays on the server; nothing is sent to delete it. The server must ignore
+  answers to hidden questions: evaluate visibility against the saved answers
+  with `evaluateVisibility` from `schema-form-engine/core` (or validate the
+  whole set with `compileZod`, which skips hidden fields).
+- Passing a new function on every render is fine: it does not re-render the
+  fields, and the latest function is the one called.
+
 ## Edit mode (prefilling values)
 
 The same form renders create and edit. Both prefill props are **merged over the
