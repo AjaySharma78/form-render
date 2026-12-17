@@ -24,10 +24,16 @@ export default defineConfig([
   },
   {
     // server-safe subpaths (no React, no "use client"):
+    // - core: compile/validate/defaults/conditions/diff — check a form and its
+    //   answers on a server without React (test/entries.test.ts guards it)
     // - ai: generateFormSchema for server actions / Node scripts
     // - mcp: the Model Context Protocol server (SDK is an optional peer,
     //   lazy-imported at runtime — keep it external here)
-    entry: { "ai/index": "src/ai/index.ts", "mcp/index": "src/mcp/index.ts" },
+    entry: {
+      "core/index": "src/core/index.ts",
+      "ai/index": "src/ai/index.ts",
+      "mcp/index": "src/mcp/index.ts",
+    },
     format: ["esm", "cjs"],
     dts: true,
     sourcemap: true,

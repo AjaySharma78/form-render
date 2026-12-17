@@ -3,6 +3,17 @@
 ## 2.2.0 (unreleased)
 
 ### Added
+- **`schema-form-engine/core`**: a React-free entry (ESM, CJS, types, no
+  `"use client"`) with `compileZod`, `validateSchema`, `buildDefaults`,
+  `emptyRowFor`, `getSteps`, `allFields`, `diffSchemas`, the condition helpers,
+  `getPath`/`setPath`, `coerceByType`, `applyMask`/`stripMask`, `defineSchema`
+  and the types, so a server can check forms and answers without React. A test
+  walks the built files and every chunk they import and fails on any import of
+  `react`, `react-dom`, `react-hook-form` or `@hookform/resolvers`, and
+  `npm run check:core-node` runs it in a folder where only `zod` is installed.
+  The main entry exports the same names as before.
+- CI builds before testing, so the tests that read `dist/` (CLI, MCP over
+  stdio, entry checks) run instead of being skipped.
 - **`yesno` field type**: a Yes/No question whose value is `true`, `false` or
   empty (unanswered). It starts empty; `required` refuses empty and accepts both
   answers; conditions such as `{ "is": false }` never match an unanswered

@@ -358,6 +358,39 @@ logs the validation-rule problems with `console.warn`.
 
 > `FormRender` only warns about badly written rules, but `validateSchema` throws, so servers should call `validateSchema` before saving a form.
 
+## Checking forms on a server: `schema-form-engine/core`
+
+`schema-form-engine/core` has everything needed to check a form and its answers
+without React: `compileZod`, `validateSchema`, `buildDefaults`, `emptyRowFor`,
+`getSteps`, `allFields`, `diffSchemas`, the condition helpers
+(`evaluateVisibility`, `evaluateCondition`, `extractDeps`, `isEmpty`,
+`rebasePath`, `rebaseVisibility`), `getPath`/`setPath`, `coerceByType`,
+`applyMask`/`stripMask`, `defineSchema` and all the types. It never imports
+`react`, `react-dom`, `react-hook-form` or `@hookform/resolvers`, and has no
+`"use client"` line, so it runs in Node, in a worker or in a React Native
+bundle. Only `zod` is needed.
+
+```ts
+import { buildDefaults, compileZod, validateSchema, type FormSchema } from "schema-form-engine/core";
+
+// when staff save a form
+export function saveForm(schema: FormSchema) {
+  validateSchema(schema); // throws with every problem it finds
+  // …store it
+}
+
+// when one answer (or a whole submission) arrives
+export function checkAnswers(schema: FormSchema, answers: Record<string, unknown>) {
+  const result = compileZod(schema).safeParse({ ...buildDefaults(schema), ...answers });
+  return result.success ? [] : result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+}
+```
+
+The main entry still exports all of these too. The declarations of the shared
+types mention React types (`Field.style` is `React.CSSProperties`), so a
+TypeScript server with `skipLibCheck: false` needs `@types/react` as a dev
+dependency; with `skipLibCheck: true` (the usual default) it does not.
+
 ## Edit mode (prefilling values)
 
 The same form renders create and edit. Both prefill props are **merged over the
