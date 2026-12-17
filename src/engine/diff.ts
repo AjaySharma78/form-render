@@ -207,7 +207,7 @@ const SHAPES: Record<string, string> = {
   week: "string", color: "string", hidden: "string",
   select: "choice", radio: "choice",
   number: "number", range: "number",
-  checkbox: "boolean", switch: "boolean",
+  checkbox: "boolean", switch: "boolean", yesno: "boolean",
   multiselect: "list", array: "rows", file: "file",
 };
 const shapeOf = (t: string) => SHAPES[t] ?? `custom:${t}`;

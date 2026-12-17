@@ -19,10 +19,22 @@ shadcn (recommended), MUI, or plain HTML components.
 ## Install
 
 ```bash
-npm i schema-form-engine react-hook-form zod @hookform/resolvers
+npm i schema-form-engine react react-dom react-hook-form zod @hookform/resolvers
 ```
 
-> Needs `zod ≥3.25`. Using Zod 4? Pair it with `@hookform/resolvers@^5`.
+`react`, `react-dom`, `react-hook-form` and `@hookform/resolvers` are optional
+peer dependencies, so npm does not install them for you: an app that renders
+`FormRender` must list them itself, as above. A server that only uses
+[`schema-form-engine/core`](#checking-forms-on-a-server-schema-form-enginecore)
+needs only `zod`:
+
+```bash
+npm i schema-form-engine zod
+```
+
+> Needs `zod ≥3.25` and `react ≥18`. CI runs the full suite against both
+> React 18 + Zod 3.25 + `@hookform/resolvers` 5 and React 19 + Zod 4 +
+> `@hookform/resolvers` 7.
 > Upgrading from v1? See [MIGRATION.md](./MIGRATION.md) — v1 stays available as
 > `schema-form-engine@0.1.3`.
 
@@ -284,7 +296,9 @@ Key concepts:
 | Files | `type: "file"`, `accept`, `multiple` (value is `File`/`File[]`); `validation.maxSize`/`maxFiles`/`fileTypes`; drag-and-drop UI in both adapters |
 | i18n | any string is a key resolved by the `t` prop |
 | Styling | `className`, `classNames` slots, plus stable `.fr-*` classes + `data-field`/`data-type`/`data-invalid` |
-| Custom fields | any `type` string + a component in the `components` map; `props` passthrough |
+| Custom fields | any `type` string + a component in the `components` map; `props` passthrough; the value may be anything (see below) |
+| Yes/No questions | `type: "yesno"` — `true`, `false` or unanswered; `required` refuses unanswered and accepts "No" |
+| Strict options | `settings.strictOptions: true` refuses `select`/`radio`/`multiselect` values that are not declared options |
 
 ## How conditional + validation interact
 
@@ -292,6 +306,208 @@ Hidden fields are **excluded from validation and from submitted values** — a
 required field that isn't visible never blocks submit. When a field becomes
 hidden its value is unregistered. This is what makes "checkbox reveals fields"
 work without separate arrays.
+
+### Yes/No questions
+
+A `switch` or `checkbox` starts as `false`, so a skipped required one counts as
+"No". For questions that must really be answered, use `yesno`:
+
+```json
+{ "name": "siteSafe", "type": "yesno", "label": "Is the site safe?",
+  "validation": { "required": { "message": "Please answer." } } }
+```
+
+- The value is `true`, `false`, or empty when nothing is chosen. It starts
+  `undefined`; an answer cleared by a component becomes `null`. Both count as
+  empty, and a payload may send either.
+- `required` refuses an empty answer and accepts both `true` and `false`.
+- It renders as a radio group with two choices, Yes and No (labels go through
+  `t`, so translate the keys `"Yes"` and `"No"`). Arrow keys move between them.
+- `{ "field": "siteSafe", "is": false }` matches only an explicit "No", never
+  an unanswered question. Use `isEmpty` to test for "not answered".
+- `InferValues` types it as `boolean` (optional unless `required`).
+
+### Strict options
+
+By default `select`, `radio` and `multiselect` accept any text or number, so a
+server checking a payload would accept `"Banana"` for a field whose only option
+is `Good`. Turn on `strictOptions` to refuse values that are not declared:
+
+```json
+{ "id": "inspection", "version": 1, "settings": { "strictOptions": true }, "fields": [...] }
+```
+
+It applies to every choice field, also inside array rows, except fields with
+`optionsSource` (their options are only known at run time). Values are compared
+with their declared type (`1` and `"1"` differ). Hidden fields are not checked,
+and empty values are left to `required`.
+
+### Custom field types
+
+A `type` the engine does not know accepts any value, so a custom `photo`
+component can hold a list of ids, an object, or whatever it needs:
+
+- `required` still works, and an empty list counts as empty.
+- `minItems` / `maxItems` apply when the value is a list.
+- `minLength`, `maxLength` and `pattern` apply when the value is text.
+
+### Checking a schema
+
+`validateSchema(schema)` throws with every problem it finds: duplicate or
+dotted names, unknown references, computed/effects cycles, and malformed
+validation rules: a rule that is not `{ "value", "message" }` (or `{ "message" }`
+for `required`/`email`/`url`), a number rule whose value is not a finite number,
+a `pattern` that does not compile, `min` above `max` (also `minLength`/`maxLength`,
+`minItems`/`maxItems`), a choice field with no `options` and no `optionsSource`,
+and duplicate option values. The CLI (`form-render validate`), the MCP server
+and `generateFormSchema` use it.
+
+`<FormRender>` runs the same check in development. To keep forms that rendered
+on 2.1.0 rendering, it throws only for the problems 2.1.0 already threw on and
+logs the validation-rule problems with `console.warn`.
+
+> `FormRender` only warns about badly written rules, but `validateSchema` throws, so servers should call `validateSchema` before saving a form.
+
+## Checking forms on a server: `schema-form-engine/core`
+
+`schema-form-engine/core` has everything needed to check a form and its answers
+without React: `compileZod`, `validateSchema`, `buildDefaults`, `emptyRowFor`,
+`getSteps`, `allFields`, `diffSchemas`, the condition helpers
+(`evaluateVisibility`, `evaluateCondition`, `extractDeps`, `isEmpty`,
+`rebasePath`, `rebaseVisibility`), `getPath`/`setPath`, `coerceByType`,
+`applyMask`/`stripMask`, `defineSchema` and all the types. It never imports
+`react`, `react-dom`, `react-hook-form` or `@hookform/resolvers`, and has no
+`"use client"` line, so it runs in Node, in a worker or in a React Native
+bundle. Only `zod` is needed.
+
+```ts
+import { buildDefaults, compileZod, validateSchema, type FormSchema } from "schema-form-engine/core";
+
+// when staff save a form
+export function saveForm(schema: FormSchema) {
+  validateSchema(schema); // throws with every problem it finds
+  // …store it
+}
+
+// when one answer (or a whole submission) arrives
+export function checkAnswers(schema: FormSchema, answers: Record<string, unknown>) {
+  const result = compileZod(schema).safeParse({ ...buildDefaults(schema), ...answers });
+  return result.success ? [] : result.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+}
+```
+
+The main entry still exports all of these too. The declarations of the shared
+types mention React types (`Field.style` is `React.CSSProperties`), so a
+TypeScript server with `skipLibCheck: false` needs `@types/react` as a dev
+dependency; with `skipLibCheck: true` (the usual default) it does not.
+
+## Building your own form builder: `schema-form-engine/builder`
+
+The logic behind the visual builder on the docs site ships as
+`schema-form-engine/builder`, also without React. Every operation takes a
+schema and returns a new one; untouched parts (and their key order) stay as
+they were, so a builder can keep the JSON text as its source of truth.
+
+- **Fields:** `addField`, `updateField`, `moveField`, `duplicateField`,
+  `renameField` (also rewrites every reference: conditions, `$field`
+  operands, `computed.inputs`, `optionsSource.dependsOn`, effects, rules),
+  `removeField` (also prunes references so the result still passes
+  `validateSchema`), `findReferences`, `checkFieldName`, `suggestName`,
+  `checkOptionValue`.
+- **Steps:** `addStep`, `removeStep`, `moveStep`, `wrapInSteps`,
+  `unwrapSteps`, `captureStepSnapshot` / `restoreStepSnapshot`.
+- **Conditions:** `addCondition`, `updateCondition`, `removeCondition`,
+  `changeOperator`, `buildCondition`, `wrapInGroup`, `unwrapGroup`,
+  `toggleOperand`, `getNode` / `setNode`, `classify`.
+- **Text and history:** `parseSchemaText`, `serialize`, `createHistory`.
+
+Fields are addressed by `{ loc, index }`, where `loc` says which list they are
+in (`ROOT`, a step, or rows of an array field):
+
+```ts
+import { ROOT, duplicateField, renameField } from "schema-form-engine/builder";
+
+let next = duplicateField(schema, { loc: ROOT, index: 0 }); // "email" → copy "emailCopy" right after it
+next = renameField(next, { loc: ROOT, index: 1 }, "backupEmail").schema;
+```
+
+`duplicateField` deep-copies the field's settings. References the field makes
+to itself follow the copy, and an explicit `layout` or section that lists the
+original also lists the copy.
+
+## Saving each answer as it is given
+
+`onSubmit` gives all values at the end. To save every answer on its own (a
+field worker on a phone may never reach the end), add `onFieldChange` and/or
+`onFieldBlur`:
+
+```tsx
+import { useRef } from "react";
+import { FormRender, type FormSchema } from "schema-form-engine";
+import { htmlComponents } from "schema-form-engine/adapters/html";
+
+function InspectionForm({ schema, inspectionId }: { schema: FormSchema; inspectionId: string }) {
+  const pending = useRef(new Map<string, ReturnType<typeof setTimeout>>());
+
+  const save = (name: string, value: unknown) =>
+    fetch(`/api/inspections/${inspectionId}/answers/${encodeURIComponent(name)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ value }),
+    });
+
+  return (
+    <FormRender
+      schema={schema}
+      components={htmlComponents}
+      // typing calls this on every key: save once the person pauses
+      onFieldChange={(name, value) => {
+        clearTimeout(pending.current.get(name));
+        pending.current.set(name, setTimeout(() => save(name, value), 600));
+      }}
+      // leaving the field saves straight away (and cancels the pending save)
+      onFieldBlur={(name, value, error) => {
+        clearTimeout(pending.current.get(name));
+        pending.current.delete(name);
+        if (!error) void save(name, value);
+      }}
+      onSubmit={() => {
+        void fetch(`/api/inspections/${inspectionId}/complete`, { method: "POST" });
+      }}
+    />
+  );
+}
+```
+
+(The same code is in [`examples/save-each-answer.tsx`](./examples/save-each-answer.tsx).)
+On the server, check each answer with
+[`schema-form-engine/core`](#checking-forms-on-a-server-schema-form-enginecore).
+
+- **`onFieldChange(name, value)`** runs after the person changes a field.
+  **`onFieldBlur(name, value, error)`** runs when they leave it, after its
+  validation has run; `error` is the message the field shows now, or
+  `undefined` (so with `validateOn: "onSubmit"` it stays `undefined` until the
+  first submit). Async validation reports later and is not included.
+- `value` is final: the mask is removed and the type converted (`42`, not
+  `"42"`; an emptied number is `undefined`; `yesno` gives `true`/`false`).
+- Inside array rows `name` is the full path, e.g. `contacts.0.phone`. Adding,
+  removing or moving a row calls `onFieldChange` once, with the array's name
+  and the whole list.
+- Neither is called on mount, for default values, when the `values` prop
+  changes, when a draft is restored, or for values the engine writes itself
+  (computed fields, effects, the reset button).
+- **Values written by computed fields or effects are not reported.**
+  `onFieldChange` is not called for them, so an app that saves one answer at
+  a time must save those values itself (read them with `onSubmit` or from its
+  own state) or recompute them on the server from the saved answers.
+- **Hidden questions keep their saved answer.** When a question becomes
+  hidden (its `visibleWhen` stops matching), the answer already saved for it
+  stays on the server; nothing is sent to delete it. The server must ignore
+  answers to hidden questions: evaluate visibility against the saved answers
+  with `evaluateVisibility` from `schema-form-engine/core` (or validate the
+  whole set with `compileZod`, which skips hidden fields).
+- Passing a new function on every render is fine: it does not re-render the
+  fields, and the latest function is the one called.
 
 ## Edit mode (prefilling values)
 

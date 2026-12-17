@@ -12,6 +12,18 @@ import type {
   UploaderMap,
 } from "../types";
 
+/**
+ * Stable dispatcher for the onFieldChange / onFieldBlur props. The object
+ * never changes identity (it reads the latest props through refs), so a new
+ * callback on every parent render does not re-render any field.
+ */
+export interface FieldEvents {
+  change(name: string, value: unknown): void;
+  blur(name: string, value: unknown, error: string | undefined): void;
+  /** whether an onFieldBlur prop is set (skips the post-blur wait when not) */
+  wantsBlur(): boolean;
+}
+
 export interface FormRenderContextValue {
   components: ComponentMap;
   resolvers: ResolverMap;
@@ -31,6 +43,8 @@ export interface FormRenderContextValue {
   slots: FormSlots;
   /** form-wide className defaults, overridable per field */
   classNames?: FieldClassNames;
+  /** per-field change/blur notifications (onFieldChange / onFieldBlur props) */
+  fieldEvents: FieldEvents;
 }
 
 const FormRenderContext = createContext<FormRenderContextValue | null>(null);

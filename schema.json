@@ -848,6 +848,10 @@
           ],
           "type": "string"
         },
+        "strictOptions": {
+          "description": "Refuse any `select` / `radio` / `multiselect` value that is not one of the field's declared `options` (also inside array rows). Fields with `optionsSource` are skipped — their options are only known at run time. Hidden fields are never checked. Default false.",
+          "type": "boolean"
+        },
         "validateOn": {
           "enum": [
             "onChange",
@@ -1163,6 +1167,7 @@
         "week",
         "checkbox",
         "switch",
+        "yesno",
         "radio",
         "select",
         "multiselect",

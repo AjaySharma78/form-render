@@ -213,6 +213,35 @@ function MantineMultiSelect(p: FieldComponentProps<(string | number)[]>) {
   );
 }
 
+/** yesno: true | false | empty (unanswered) ↔ the radio group's string value */
+const yesNoToString = (v: unknown) => (v === true ? "yes" : v === false ? "no" : "");
+
+function MantineYesNo(p: FieldComponentProps<boolean | null | undefined>) {
+  return (
+    <Radio.Group
+      value={yesNoToString(p.value)}
+      onChange={(v) => {
+        p.onChange(v === "yes");
+        p.onBlur();
+      }}
+      aria-labelledby={`${p.id}-label`}
+      aria-required={p.required || undefined}
+    >
+      <Group gap="md" mt="4">
+        {(["yes", "no"] as const).map((v, i) => (
+          <Radio
+            key={v}
+            id={i === 0 ? p.id : undefined}
+            value={v}
+            label={p.t(v === "yes" ? "Yes" : "No")}
+            disabled={p.disabled}
+          />
+        ))}
+      </Group>
+    </Radio.Group>
+  );
+}
+
 function MantineRadio(p: FieldComponentProps<string | number>) {
   const options = p.optionsState?.options ?? p.field.options ?? [];
   return (
@@ -341,6 +370,7 @@ export const mantineComponents: ComponentMap = {
   select: MantineSelect,
   multiselect: MantineMultiSelect,
   radio: MantineRadio,
+  yesno: MantineYesNo,
   date: MantineDate,
   "datetime-local": MantineDateTime,
   month: MantineMonth,

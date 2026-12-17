@@ -12,6 +12,7 @@ function emptyFor(field: Field): unknown {
     case "number":
     case "range":
     case "file":
+    case "yesno": // unanswered — distinct from an explicit "No" (false)
       return undefined;
     default:
       return "";

@@ -74,8 +74,8 @@ export function useAsyncValidator(
   t: TranslateFn = identity,
 ): () => void {
   const { setError, clearErrors, getValues, getFieldState } = useFormContext();
-  const timer = useRef<ReturnType<typeof setTimeout>>();
-  const controller = useRef<AbortController>();
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const controller = useRef<AbortController | undefined>(undefined);
 
   const spec = field.asyncValidation;
   const fn = spec ? resolvers[spec.resolver] : undefined;

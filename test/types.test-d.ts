@@ -115,3 +115,30 @@ const stepped = defineSchema({
 type SteppedValues = InferValues<typeof stepped>;
 expectTypeOf<SteppedValues["first"]>().toEqualTypeOf<string>();
 expectTypeOf<SteppedValues["second"]>().toEqualTypeOf<number | undefined>();
+
+// ── yesno: boolean, optional unless required ──
+const yn = defineSchema({
+  id: "yn",
+  version: 1,
+  fields: [
+    { name: "safe", type: "yesno", validation: { required: { message: "Answer" } } },
+    { name: "extra", type: "yesno" },
+  ],
+});
+type YN = InferValues<typeof yn>;
+expectTypeOf<YN["safe"]>().toEqualTypeOf<boolean>();
+expectTypeOf<YN["extra"]>().toEqualTypeOf<boolean | undefined>();
+
+// ── onSubmit stays required; field event props are optional ──
+import type { FormRenderProps } from "../src/components/FormRender";
+// @ts-expect-error onSubmit is required
+const noSubmit: FormRenderProps = { schema: yn, components: {} };
+void noSubmit;
+const withEvents: FormRenderProps = {
+  schema: yn,
+  components: {},
+  onSubmit: () => {},
+  onFieldChange: (name: string, value: unknown) => void [name, value],
+  onFieldBlur: (name: string, value: unknown, error: string | undefined) => void [name, value, error],
+};
+void withEvents;

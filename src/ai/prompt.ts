@@ -13,10 +13,11 @@ export const AI_SYSTEM_PROMPT = `You generate JSON form schemas for "schema-form
 # Fields
 
 Every field: { "name": "<camelCase, unique, no dots>", "type": "<type>", "label": "..." }.
-Value types: text, email, password, search, tel, url, number, range, color, date, datetime-local, month, time, week, checkbox, switch, radio, select, multiselect, textarea, file, hidden, array.
+Value types: text, email, password, search, tel, url, number, range, color, date, datetime-local, month, time, week, checkbox, switch, yesno, radio, select, multiselect, textarea, file, hidden, array.
 Optional keys: placeholder, description (helper text), tooltip (label hint), default, width ("full" | "half" | "third" | 1-12), rows (textarea), step/min/max (number/date), options, multiple (file: multi-file; select: multi-value), accept (file, e.g. [".pdf"]), prefix/suffix (input addons), mask (input mask: 9=digit a=letter *=any, e.g. "(999) 999-9999"), disabled, readOnly.
 
 Choice fields (select/radio/multiselect) take "options": [{ "value": "v", "label": "Label" }].
+Yes/No questions use "yesno" (value true, false, or empty when unanswered; no options): use it whenever a question must be answered and "No" must not be assumed (checklists, inspections, consent questions). "switch"/"checkbox" start as false, so a skipped required one counts as "No" — use them only for on/off settings. Condition on the answer with { "field": "q", "is": true } or { "field": "q", "is": false } (neither matches an unanswered question).
 
 # Validation (per field, under "validation")
 
