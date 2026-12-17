@@ -7,6 +7,27 @@ import { allFields, isActionField, isArrayValued } from "./schema-utils";
 
 const identity: TranslateFn = (k) => k;
 
+/**
+ * Field types whose value is text. Any type NOT listed here (and not handled
+ * by its own case below) is a custom type: its component may hold any value.
+ */
+const TEXT_TYPES = new Set([
+  "text",
+  "password",
+  "search",
+  "tel",
+  "color",
+  "date",
+  "datetime-local",
+  "month",
+  "time",
+  "week",
+  "textarea",
+  "hidden",
+]);
+
+const CHOICE_TYPES = new Set(["select", "radio", "multiselect"]);
+
 /** Build the Zod type for a single field's value (always optional at this layer). */
 function compileField(field: Field, t: TranslateFn): z.ZodTypeAny {
   const v = field.validation;
@@ -47,6 +68,10 @@ function compileField(field: Field, t: TranslateFn): z.ZodTypeAny {
     case "switch":
       base = z.boolean();
       break;
+    case "yesno":
+      // true | false | empty; null is accepted as "not answered" (JSON payloads)
+      base = z.boolean().nullable();
+      break;
     case "select":
     case "radio":
       // option values may be numeric (coerced back through declared options)
@@ -71,7 +96,9 @@ function compileField(field: Field, t: TranslateFn): z.ZodTypeAny {
       break;
     }
     default:
-      base = applyStringRules(z.string(), field, t);
+      base = TEXT_TYPES.has(field.type)
+        ? applyStringRules(z.string(), field, t)
+        : compileCustom(field, t);
   }
 
   // Every field is optional here; "required" is enforced by the visibility-aware
@@ -90,6 +117,41 @@ function applyStringRules(s: z.ZodString, field: Field, t: TranslateFn): z.ZodTy
 }
 
 /**
+ * A type the engine does not know (registered in the adapter's component map):
+ * any value is accepted. List rules apply to a list value, text rules to a
+ * text value. `required` runs in the superRefine like every other field.
+ */
+function compileCustom(field: Field, t: TranslateFn): z.ZodTypeAny {
+  const text = applyStringRules(z.string(), field, t);
+  return z.unknown().superRefine((value, ctx) => {
+    const v = field.validation;
+    const issue = (message: string) => ctx.addIssue({ code: "custom", message });
+    if (Array.isArray(value)) {
+      if (v?.minItems && value.length < v.minItems.value)
+        issue(t(v.minItems.message, { value: v.minItems.value }));
+      if (v?.maxItems && value.length > v.maxItems.value)
+        issue(t(v.maxItems.message, { value: v.maxItems.value }));
+    } else if (typeof value === "string") {
+      const r = text.safeParse(value);
+      if (!r.success) for (const i of r.error.issues) issue(i.message);
+    }
+  });
+}
+
+/**
+ * The type `compileZod` returns. Named explicitly (not inferred) so the
+ * published declarations only mention `z.ZodType`, which exists in both
+ * Zod 3.25 and Zod 4 (Zod 4 removed `ZodEffects`, which inference produced).
+ *
+ * The 2nd and 3rd parameters mean different things in each major (Zod 3:
+ * `Def`, `Input`; Zod 4: `Input`, `Internals`), so they are left open: that
+ * keeps the value assignable to `zodResolver` from `@hookform/resolvers`
+ * under both (it checks `_def.typeName` on Zod 3 and `_zod` on Zod 4).
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type CompiledSchema = z.ZodType<FormValues, any, any>;
+
+/**
  * Compile a full schema into a Zod object whose refinements honor visibility,
  * conditional-required, file constraints, and cross-field rules — recursively
  * through array rows (conditions inside a row are rebased onto that row).
@@ -99,14 +161,15 @@ export function compileZod(
   schema: FormSchema,
   t: TranslateFn = identity,
   validators: ValidatorMap = {},
-) {
+): CompiledSchema {
   const fields = allFields(schema);
   const shape: Record<string, z.ZodTypeAny> = {};
   for (const f of fields) shape[f.name] = compileField(f, t);
 
+  const strict = !!schema.settings?.strictOptions;
   return z.object(shape).superRefine((values, ctx) => {
     const vals = values as FormValues;
-    checkFieldList(fields, undefined, vals, ctx, t);
+    checkFieldList(fields, undefined, vals, ctx, t, strict);
     for (const r of schema.rules ?? []) applyRule(r, vals, ctx, t, validators);
   });
 }
@@ -122,6 +185,7 @@ function checkFieldList(
   vals: FormValues,
   ctx: z.RefinementCtx,
   t: TranslateFn,
+  strictOptions: boolean,
 ) {
   for (const f of fields) {
     if (isActionField(f)) continue;
@@ -145,10 +209,28 @@ function checkFieldList(
 
     if (f.type === "file" && !isEmpty(value)) checkFile(f, name, value, ctx, t);
 
+    if (strictOptions && CHOICE_TYPES.has(f.type) && !f.optionsSource && !isEmpty(value)) {
+      checkOptions(f, name, value, ctx, t);
+    }
+
     if (f.type === "array" && f.item && Array.isArray(value)) {
-      value.forEach((_, i) => checkFieldList(f.item!.fields, `${name}.${i}`, vals, ctx, t));
+      value.forEach((_, i) =>
+        checkFieldList(f.item!.fields, `${name}.${i}`, vals, ctx, t, strictOptions),
+      );
     }
   }
+}
+
+/** strictOptions: every chosen value must be a declared option. */
+function checkOptions(field: Field, name: string, value: unknown, ctx: z.RefinementCtx, t: TranslateFn) {
+  const declared = (field.options ?? []).map((o) => o.value);
+  const chosen = Array.isArray(value) ? value : [value];
+  if (chosen.every((c) => declared.includes(c as string | number))) return;
+  ctx.addIssue({
+    code: "custom",
+    path: issuePath(name),
+    message: t("Choose one of the listed options."),
+  });
 }
 
 function checkFile(field: Field, name: string, value: unknown, ctx: z.RefinementCtx, t: TranslateFn) {

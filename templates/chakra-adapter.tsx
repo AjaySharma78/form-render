@@ -274,6 +274,35 @@ function ChakraMultiSelect(p: FieldComponentProps<(string | number)[]>) {
   );
 }
 
+/** yesno: true | false | empty (unanswered) ↔ the radio group's string value */
+const yesNoToString = (v: unknown) => (v === true ? "yes" : v === false ? "no" : "");
+
+function ChakraYesNo(p: FieldComponentProps<boolean | null | undefined>) {
+  const value = yesNoToString(p.value);
+  return (
+    <RadioGroupRoot
+      value={value || null}
+      disabled={p.disabled}
+      onValueChange={(e) => {
+        p.onChange(e.value === "yes");
+        p.onBlur();
+      }}
+      aria-labelledby={`${p.id}-label`}
+      aria-required={p.required || undefined}
+    >
+      <HStack gap="4">
+        {(["yes", "no"] as const).map((v, i) => (
+          <RadioGroupItem key={v} value={v} minH="44px">
+            <RadioGroupItemHiddenInput id={i === 0 ? p.id : undefined} />
+            <RadioGroupItemControl />
+            <RadioGroupItemText>{p.t(v === "yes" ? "Yes" : "No")}</RadioGroupItemText>
+          </RadioGroupItem>
+        ))}
+      </HStack>
+    </RadioGroupRoot>
+  );
+}
+
 function ChakraRadio(p: FieldComponentProps<string | number>) {
   const options = p.optionsState?.options ?? p.field.options ?? [];
   return (
@@ -376,6 +405,7 @@ export const chakraComponents: ComponentMap = {
   select: ChakraSelect,
   multiselect: ChakraMultiSelect,
   radio: ChakraRadio,
+  yesno: ChakraYesNo,
   file: ChakraFile,
   hidden: ChakraHidden,
 } as ComponentMap;

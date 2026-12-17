@@ -38,6 +38,11 @@ export type ValueFieldType =
   // choice
   | "checkbox"
   | "switch"
+  /**
+   * Yes/No question: `true`, `false` or empty (not answered). Starts empty, so
+   * `required` refuses an unanswered question but accepts both answers.
+   */
+  | "yesno"
   | "radio"
   | "select"
   | "multiselect"
@@ -359,6 +364,13 @@ export interface FormSettings {
    * validation and from the submitted payload.
    */
   hiddenValues?: "clear" | "keep";
+  /**
+   * Refuse any `select` / `radio` / `multiselect` value that is not one of the
+   * field's declared `options` (also inside array rows). Fields with
+   * `optionsSource` are skipped — their options are only known at run time.
+   * Hidden fields are never checked. Default false.
+   */
+  strictOptions?: boolean;
 }
 
 export interface FormSchema {
@@ -404,6 +416,8 @@ export interface FieldComponentProps<V = unknown> {
   /** DOM id to wire <label htmlFor> */
   id: string;
   disabled?: boolean;
+  /** the field is required right now (static `required` or `requiredWhen`) — for aria-required */
+  required?: boolean;
   /** an async validation run is in flight for this field */
   validating?: boolean;
   /** dynamic options state (only set for fields with optionsSource) */

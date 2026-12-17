@@ -219,6 +219,49 @@
   font-size: 0.875rem;
 }
 
+/* yes/no: native radios drawn as two buttons */
+.fr-form .fr-yesno {
+  display: inline-flex;
+  gap: 0.5rem;
+}
+.fr-form .fr-yesno-option {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 4.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--fr-border);
+  border-radius: var(--fr-radius);
+  background: var(--fr-bg);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+.fr-form .fr-yesno-option input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.fr-form .fr-yesno-option:has(input:checked) {
+  border-color: var(--fr-primary);
+  background: var(--fr-primary);
+  color: var(--fr-primary-fg);
+}
+.fr-form .fr-yesno-option:has(input:focus-visible) {
+  outline: 2px solid var(--fr-ring);
+  outline-offset: 2px;
+}
+.fr-form .fr-yesno-option:has(input:disabled) {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.fr-form .fr-yesno[aria-invalid="true"] .fr-yesno-option {
+  border-color: var(--fr-danger);
+}
+
 /* file */
 .fr-form .fr-file {
   display: flex;

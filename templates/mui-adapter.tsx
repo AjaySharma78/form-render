@@ -187,6 +187,32 @@ function MuiRadio(p: FieldComponentProps<string | number>) {
   );
 }
 
+/** yesno: true | false | empty (unanswered) ↔ the radio group's string value */
+const yesNoToString = (v: unknown) => (v === true ? "yes" : v === false ? "no" : "");
+
+function MuiYesNo(p: FieldComponentProps<boolean | null | undefined>) {
+  return (
+    <RadioGroup
+      row
+      value={yesNoToString(p.value)}
+      onChange={(_, v) => p.onChange(v === "yes")}
+      onBlur={p.onBlur}
+      aria-labelledby={`${p.id}-label`}
+      aria-required={p.required || undefined}
+    >
+      {(["yes", "no"] as const).map((v, i) => (
+        <FormControlLabel
+          key={v}
+          value={v}
+          control={<Radio id={i === 0 ? p.id : undefined} />}
+          label={p.t(v === "yes" ? "Yes" : "No")}
+          disabled={p.disabled}
+        />
+      ))}
+    </RadioGroup>
+  );
+}
+
 /** Selection-only file input (native input; upload progress via p.uploads). */
 function MuiFile(p: FieldComponentProps<File | File[] | undefined>) {
   const files = Array.isArray(p.value) ? p.value : p.value ? [p.value] : [];
@@ -249,6 +275,7 @@ export const muiComponents: ComponentMap = {
   select: MuiSelect,
   multiselect: MuiSelect,
   radio: MuiRadio,
+  yesno: MuiYesNo,
   file: MuiFile,
   hidden: MuiHidden,
 } as ComponentMap;

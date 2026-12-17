@@ -328,6 +328,36 @@ function SelectField(p: FieldComponentProps<string | (string | number)[]>) {
   );
 }
 
+/** yesno: true | false | empty (unanswered) ↔ the radio group's string value */
+const yesNoToString = (v: unknown) => (v === true ? "yes" : v === false ? "no" : "");
+
+function YesNoField(p: FieldComponentProps<boolean | null | undefined>) {
+  return (
+    <RadioGroup
+      value={yesNoToString(p.value)}
+      onValueChange={(v) => {
+        p.onChange(v === "yes");
+        p.onBlur();
+      }}
+      disabled={p.disabled}
+      aria-labelledby={`${p.id}-label`}
+      aria-required={p.required || undefined}
+      aria-invalid={p.error ? true : undefined}
+      className="flex gap-2"
+    >
+      {(["yes", "no"] as const).map((v) => (
+        <label
+          key={v}
+          className="flex min-h-11 min-w-20 cursor-pointer items-center justify-center gap-2 rounded-md border px-4 text-sm has-[[data-state=checked]]:border-primary"
+        >
+          <RadioGroupItem value={v} />
+          {p.t(v === "yes" ? "Yes" : "No")}
+        </label>
+      ))}
+    </RadioGroup>
+  );
+}
+
 function RadioField(p: FieldComponentProps<string>) {
   return (
     <RadioGroup value={p.value ?? ""} onValueChange={p.onChange} disabled={p.disabled} className="flex flex-wrap gap-4">
@@ -699,6 +729,7 @@ export const shadcnComponents: ComponentMap = {
   select: SelectField,
   multiselect: MultiSelectField,
   radio: RadioField,
+  yesno: YesNoField,
   file: FileField,
   date: DateField,
   "datetime-local": DateTimeField,

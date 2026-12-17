@@ -5,13 +5,36 @@ import { allDeclaredFields, allFields, isActionField } from "./schema-utils";
 const MAX_ARRAY_DEPTH = 3;
 
 /**
- * Dev-time sanity check on the schema itself: duplicate/dotted names, missing
- * array `item` specs, over-deep nesting, and conditions / rules that reference
- * unknown fields (row conditions may use sibling names or `$.` root refs).
- * Throws with all problems collected. It does not run validation on values.
+ * Sanity check on the schema itself: duplicate/dotted names, missing array
+ * `item` specs, over-deep nesting, conditions / rules that reference unknown
+ * fields (row conditions may use sibling names or `$.` root refs), malformed
+ * validation rules, invalid `pattern`s, contradictory bounds and choice fields
+ * without usable options. Throws with all problems collected. It does not run
+ * validation on values.
  */
 export function validateSchema(schema: FormSchema): void {
+  const { errors, ruleErrors } = collectSchemaProblems(schema);
+  const all = [...errors, ...ruleErrors];
+  if (all.length) throw schemaError(schema, all);
+}
+
+/** @internal */
+export function schemaError(schema: FormSchema, problems: readonly string[]): Error {
+  return new Error(`[form-render] Invalid schema "${schema.id}":\n - ${problems.join("\n - ")}`);
+}
+
+/**
+ * @internal Problems split by origin. `errors` are the checks 2.1.0 already
+ * made; `ruleErrors` were added in 2.2 (validation-rule shape, patterns,
+ * bounds, options). <FormRender> throws only on `errors` in development and
+ * warns on `ruleErrors`, so a form that rendered on 2.1.0 keeps rendering.
+ */
+export function collectSchemaProblems(schema: FormSchema): {
+  errors: string[];
+  ruleErrors: string[];
+} {
   const errors: string[] = [];
+  const ruleErrors: string[] = [];
   const names = allDeclaredFields(schema).map((f) => f.name);
   const rootKnown = new Set(allFields(schema).map((f) => f.name));
 
@@ -71,6 +94,7 @@ export function validateSchema(schema: FormSchema): void {
     ref.startsWith("$.") ? ref.slice(2) : scopePrefix + ref;
 
   const checkFieldRules = (f: Field, known: ReadonlySet<string>, scopePrefix = "") => {
+    if (!isActionField(f)) ruleErrors.push(...checkValidation(f, `Field "${scopePrefix}${f.name}"`));
     checkVisibility(f.visibleWhen, known, `Field "${f.name}".visibleWhen`);
     checkVisibility(f.requiredWhen, known, `Field "${f.name}".requiredWhen`);
     checkVisibility(f.disabledWhen, known, `Field "${f.name}".disabledWhen`);
@@ -130,9 +154,113 @@ export function validateSchema(schema: FormSchema): void {
   const cycle = findCycle(edges);
   if (cycle) errors.push(`Computed/effects cycle: ${cycle.join(" → ")}.`);
 
-  if (errors.length) {
-    throw new Error(`[form-render] Invalid schema "${schema.id}":\n - ${errors.join("\n - ")}`);
+  return { errors, ruleErrors };
+}
+
+// ───────────────────────── validation-rule checks ─────────────────────────
+
+/** `{ value: <finite number>, message }` rules */
+const NUMBER_RULES = ["minLength", "maxLength", "minItems", "maxItems", "maxSize", "maxFiles"] as const;
+/** `{ message }` rules */
+const MESSAGE_RULES = ["required", "email", "url"] as const;
+const NUMERIC_TYPES = new Set(["number", "range"]);
+const CHOICE_TYPES = new Set(["select", "radio", "multiselect"]);
+
+const isObj = (x: unknown): x is Record<string, unknown> =>
+  typeof x === "object" && x !== null && !Array.isArray(x);
+const isFiniteNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const show = (x: unknown) => (typeof x === "number" ? String(x) : JSON.stringify(x));
+
+/** Shape, value and consistency checks for one field's `validation` + `options`. */
+function checkValidation(f: Field, ctx: string): string[] {
+  const out: string[] = [];
+  const v = f.validation as Record<string, unknown> | undefined;
+
+  if (v !== undefined && isObj(v)) {
+    // every { value, message } rule: shape first, then the value
+    const rule = (key: string): Record<string, unknown> | undefined => {
+      const r = v[key];
+      if (r === undefined) return undefined;
+      if (!isObj(r) || !("value" in r) || typeof r.message !== "string") {
+        out.push(`${ctx}.validation.${key} must be { "value": …, "message": "…" } (got ${show(r)}).`);
+        return undefined;
+      }
+      return r;
+    };
+
+    for (const key of MESSAGE_RULES) {
+      const r = v[key];
+      if (r !== undefined && (!isObj(r) || typeof r.message !== "string"))
+        out.push(`${ctx}.validation.${key} must be { "message": "…" } (got ${show(r)}).`);
+    }
+
+    const nums: Partial<Record<string, number>> = {};
+    for (const key of NUMBER_RULES) {
+      const r = rule(key);
+      if (!r) continue;
+      if (isFiniteNum(r.value)) nums[key] = r.value;
+      else out.push(`${ctx}.validation.${key}.value must be a finite number (got ${show(r.value)}).`);
+    }
+
+    // min / max: numbers for numeric fields (numeric strings were coerced by
+    // 2.1.0, so they stay accepted); numbers or text (e.g. ISO dates) elsewhere
+    const bound = (key: "min" | "max"): number | string | undefined => {
+      const r = rule(key);
+      if (!r) return undefined;
+      if (NUMERIC_TYPES.has(f.type)) {
+        const n = typeof r.value === "string" && r.value.trim() !== "" ? Number(r.value) : r.value;
+        if (isFiniteNum(n)) return n;
+        out.push(`${ctx}.validation.${key}.value must be a finite number (got ${show(r.value)}).`);
+        return undefined;
+      }
+      if (isFiniteNum(r.value) || typeof r.value === "string") return r.value;
+      out.push(`${ctx}.validation.${key}.value must be a finite number or a text value such as a date (got ${show(r.value)}).`);
+      return undefined;
+    };
+    const min = bound("min");
+    const max = bound("max");
+    if (min !== undefined && max !== undefined && typeof min === typeof max && min > max)
+      out.push(`${ctx}.validation.min (${show(min)}) is above validation.max (${show(max)}).`);
+
+    for (const [lo, hi] of [["minLength", "maxLength"], ["minItems", "maxItems"]] as const) {
+      const a = nums[lo];
+      const b = nums[hi];
+      if (a !== undefined && b !== undefined && a > b)
+        out.push(`${ctx}.validation.${lo} (${a}) is above validation.${hi} (${b}).`);
+    }
+
+    const pattern = rule("pattern");
+    if (pattern) {
+      if (typeof pattern.value !== "string") {
+        out.push(`${ctx}.validation.pattern.value must be a regular expression source string (got ${show(pattern.value)}).`);
+      } else {
+        try {
+          new RegExp(pattern.value);
+        } catch {
+          out.push(`${ctx}.validation.pattern is not a valid regular expression: ${JSON.stringify(pattern.value)}.`);
+        }
+      }
+    }
+
+    const fileTypes = rule("fileTypes");
+    if (fileTypes && !(Array.isArray(fileTypes.value) && fileTypes.value.every((x) => typeof x === "string")))
+      out.push(`${ctx}.validation.fileTypes.value must be a list of extensions or MIME types (got ${show(fileTypes.value)}).`);
+  } else if (v !== undefined) {
+    out.push(`${ctx}.validation must be an object (got ${show(v)}).`);
   }
+
+  if (CHOICE_TYPES.has(f.type)) {
+    if (!f.optionsSource && !(f.options && f.options.length > 0))
+      out.push(`${ctx} is a ${f.type} field but has no "options" and no "optionsSource".`);
+    const seen = new Set<string>();
+    for (const o of f.options ?? []) {
+      // "1" and 1 render as the same control value, so they count as duplicates
+      const key = String(o.value);
+      if (seen.has(key)) out.push(`${ctx} has a duplicate option value ${JSON.stringify(key)}.`);
+      seen.add(key);
+    }
+  }
+  return out;
 }
 
 /** DFS three-color cycle search; returns the cycle path (closed) or null. */
