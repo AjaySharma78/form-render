@@ -19,7 +19,17 @@ shadcn (recommended), MUI, or plain HTML components.
 ## Install
 
 ```bash
-npm i schema-form-engine react-hook-form zod @hookform/resolvers
+npm i schema-form-engine react react-dom react-hook-form zod @hookform/resolvers
+```
+
+`react`, `react-dom`, `react-hook-form` and `@hookform/resolvers` are optional
+peer dependencies, so npm does not install them for you: an app that renders
+`FormRender` must list them itself, as above. A server that only uses
+[`schema-form-engine/core`](#checking-forms-on-a-server-schema-form-enginecore)
+needs only `zod`:
+
+```bash
+npm i schema-form-engine zod
 ```
 
 > Needs `zod ≥3.25` and `react ≥18`. CI runs the full suite against both

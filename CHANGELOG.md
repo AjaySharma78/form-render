@@ -2,6 +2,19 @@
 
 ## 2.2.0 (unreleased)
 
+> **Apps that use `FormRender` must list `react`, `react-dom`,
+> `react-hook-form` and `@hookform/resolvers` in their own dependencies.**
+> These are now optional peer dependencies, so npm 7+ no longer installs them
+> automatically. An app that relied on that auto-install fails to build with
+> "Cannot find module 'react-hook-form'" (or similar) until it adds them:
+> `npm i react react-dom react-hook-form @hookform/resolvers`.
+> `zod` stays a required peer. This lets a server that only uses
+> `schema-form-engine/core` install just `zod`.
+
+### Changed
+- `react`, `react-dom`, `react-hook-form` and `@hookform/resolvers` are marked
+  optional in `peerDependenciesMeta` (see the note above).
+
 ### Added
 - **`schema-form-engine/core`**: a React-free entry (ESM, CJS, types, no
   `"use client"`) with `compileZod`, `validateSchema`, `buildDefaults`,

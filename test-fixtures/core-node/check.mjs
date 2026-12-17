@@ -4,14 +4,14 @@
  *
  * Copies this harness to a fresh folder OUTSIDE the repository (so Node and
  * TypeScript cannot walk up to the repo's own node_modules and find React),
- * installs ONLY zod + typescript there, links the BUILT package (dist/ +
- * package.json) as node_modules/schema-form-engine, then runs the ESM and CJS
- * builds of `core` and typechecks src/server.ts against its declarations.
+ * installs the packed package (npm pack) with ONLY zod + typescript next to
+ * it — so the optional React peers are not pulled in — then runs the ESM and
+ * CJS builds of `core` / `builder` and typechecks src/server.ts.
  *
  *   npm run check:core-node     (from the package root; builds dist first)
  */
 import { spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { cpSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -25,22 +25,24 @@ if (!existsSync(join(ROOT, "dist", "core", "index.js"))) {
   console.error("✖ dist/ not built — run `npm run build` first.");
   process.exit(1);
 }
-{
-  console.log(`Installing zod + typescript only, in ${HERE}`);
-  const install = spawnSync("npm", ["install", "--no-audit", "--no-fund"], {
-    cwd: HERE,
-    stdio: "inherit",
-    shell: process.platform === "win32",
-  });
-  if (install.status !== 0) process.exit(install.status ?? 1);
+// install the REAL packed tarball, as an app would: if any React package were
+// a required peer, npm 7+ would install it here and run.mjs would fail
+const pack = spawnSync("npm", ["pack", "--silent", "--pack-destination", HERE, ROOT], {
+  encoding: "utf8",
+  shell: process.platform === "win32",
+});
+if (pack.status !== 0) {
+  console.error(pack.stderr);
+  process.exit(1);
 }
-
-const PKG = join(HERE, "node_modules", "schema-form-engine");
-rmSync(PKG, { recursive: true, force: true });
-mkdirSync(PKG, { recursive: true });
-cpSync(join(ROOT, "package.json"), join(PKG, "package.json"));
-cpSync(join(ROOT, "dist"), join(PKG, "dist"), { recursive: true });
-cpSync(join(ROOT, "schema.json"), join(PKG, "schema.json"));
+const tarball = join(HERE, pack.stdout.trim().split("\n").pop());
+console.log(`Installing ${tarball.split("/").pop()} + zod + typescript only, in ${HERE}`);
+const install = spawnSync("npm", ["install", "--no-audit", "--no-fund", tarball], {
+  cwd: HERE,
+  stdio: "inherit",
+  shell: process.platform === "win32",
+});
+if (install.status !== 0) process.exit(install.status ?? 1);
 
 let failed = 0;
 for (const format of ["esm", "cjs"]) {
