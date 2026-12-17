@@ -496,6 +496,16 @@ On the server, check each answer with
 - Neither is called on mount, for default values, when the `values` prop
   changes, when a draft is restored, or for values the engine writes itself
   (computed fields, effects, the reset button).
+- **Values written by computed fields or effects are not reported.**
+  `onFieldChange` is not called for them, so an app that saves one answer at
+  a time must save those values itself (read them with `onSubmit` or from its
+  own state) or recompute them on the server from the saved answers.
+- **Hidden questions keep their saved answer.** When a question becomes
+  hidden (its `visibleWhen` stops matching), the answer already saved for it
+  stays on the server; nothing is sent to delete it. The server must ignore
+  answers to hidden questions: evaluate visibility against the saved answers
+  with `evaluateVisibility` from `schema-form-engine/core` (or validate the
+  whole set with `compileZod`, which skips hidden fields).
 - Passing a new function on every render is fine: it does not re-render the
   fields, and the latest function is the one called.
 

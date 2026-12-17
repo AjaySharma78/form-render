@@ -209,18 +209,20 @@ function FieldRendererImpl({ field, namePrefix }: { field: Field; namePrefix?: s
                 fieldEvents.change(name, eventValue(field, next));
               }}
               onBlur={() => {
-                // RHF's blur handler returns its validation promise; report the
-                // error the field shows once that has settled
+                // RHF's blur handler returns its validation promise (7.45+);
+                // report the error the field shows once that has settled. If a
+                // version returns nothing, or the promise rejects, still report
+                // the name and value (the error is then whatever is shown now).
                 const validated: unknown = rhf.onBlur();
                 runAsync();
                 if (!fieldEvents.wantsBlur()) return;
-                void Promise.resolve(validated).then(() =>
+                const report = () =>
                   fieldEvents.blur(
                     name,
                     eventValue(field, getValues(name)),
                     getFieldState(name).error?.message,
-                  ),
-                );
+                  );
+                void Promise.resolve(validated).then(report, report);
               }}
             />
           </Wrapper>

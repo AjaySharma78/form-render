@@ -21,7 +21,11 @@
   removed, type converted); row fields report their full path
   (`contacts.0.phone`); adding, removing or moving a row reports the array
   once with the whole list; `error` is the message the field shows after its
-  blur validation. Not called on mount, for defaults, for `values` changes,
+  blur validation (tested on react-hook-form 7.45.0, 7.81.0 and 7.93.0; if a
+  version's blur handler returned no promise, or it rejected, `onFieldBlur`
+  would still fire with the name and value). Values written by computed fields
+  or effects are not reported, and answers saved for questions that later
+  become hidden stay saved: see the README. Not called on mount, for defaults, for `values` changes,
   draft restores or engine-written values. The callbacks reach fields through
   a stable dispatcher, so new functions on each render re-render nothing.
   `onSubmit` stays required.
