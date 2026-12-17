@@ -356,6 +356,8 @@ and `generateFormSchema` use it.
 on 2.1.0 rendering, it throws only for the problems 2.1.0 already threw on and
 logs the validation-rule problems with `console.warn`.
 
+> `FormRender` only warns about badly written rules, but `validateSchema` throws, so servers should call `validateSchema` before saving a form.
+
 ## Edit mode (prefilling values)
 
 The same form renders create and edit. Both prefill props are **merged over the
