@@ -39,6 +39,11 @@
       "import": "./dist/core/index.js",
       "require": "./dist/core/index.cjs"
     },
+    "./builder": {
+      "types": "./dist/builder/index.d.ts",
+      "import": "./dist/builder/index.js",
+      "require": "./dist/builder/index.cjs"
+    },
     "./adapters/html": {
       "types": "./dist/adapters/html.d.ts",
       "import": "./dist/adapters/html.js",

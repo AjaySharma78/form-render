@@ -12,6 +12,14 @@
   `react`, `react-dom`, `react-hook-form` or `@hookform/resolvers`, and
   `npm run check:core-node` runs it in a folder where only `zod` is installed.
   The main entry exports the same names as before.
+- **`schema-form-engine/builder`**: the visual builder's logic, moved from the
+  docs site and published without React (ESM, CJS, types): field ops
+  (add / update / move / rename with reference cascade / remove with pruning),
+  step ops, single ⇄ multi-step snapshots, condition-tree ops, serialization
+  and undo history. New: `duplicateField(schema, at)` puts a deep copy right
+  after the original with a new unique name (`emailCopy`, `emailCopy2`, …),
+  re-points self-references to the copy and adds it to an explicit layout or
+  section that lists the original. Same React-import test as `core`.
 - CI builds before testing, so the tests that read `dist/` (CLI, MCP over
   stdio, entry checks) run instead of being skipped.
 - **`yesno` field type**: a Yes/No question whose value is `true`, `false` or

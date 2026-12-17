@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * schema-form-engine/core on a Node server with no React.
+ * schema-form-engine/core (and /builder) on a Node server with no React.
  *
  * Copies this harness to a fresh folder OUTSIDE the repository (so Node and
  * TypeScript cannot walk up to the repo's own node_modules and find React),

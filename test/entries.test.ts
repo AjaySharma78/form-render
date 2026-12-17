@@ -59,6 +59,21 @@ const ENTRIES = [
       "stripMask", "defineSchema",
     ],
   },
+  {
+    path: "./builder",
+    exports: [
+      // model
+      "getFields", "getField", "allFieldsWithLoc", "locSignature", "checkFieldName", "suggestName",
+      "addField", "updateField", "moveField", "duplicateField", "renameField", "removeField",
+      "addStep", "removeStep", "moveStep", "wrapInSteps", "unwrapSteps", "captureStepSnapshot",
+      "restoreStepSnapshot", "findReferences", "checkOptionValue", "parseSchemaText", "serialize",
+      "createHistory", "locKey", "sameLoc", "BuilderError",
+      // conditions
+      "classify", "operatorKeyOf", "isFieldRefOperand", "getNode", "setNode", "addCondition",
+      "removeCondition", "updateCondition", "changeOperator", "buildCondition", "wrapInGroup",
+      "unwrapGroup", "toggleOperand",
+    ],
+  },
 ];
 
 for (const entry of ENTRIES) {

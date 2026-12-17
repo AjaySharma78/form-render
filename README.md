@@ -391,6 +391,40 @@ types mention React types (`Field.style` is `React.CSSProperties`), so a
 TypeScript server with `skipLibCheck: false` needs `@types/react` as a dev
 dependency; with `skipLibCheck: true` (the usual default) it does not.
 
+## Building your own form builder: `schema-form-engine/builder`
+
+The logic behind the visual builder on the docs site ships as
+`schema-form-engine/builder`, also without React. Every operation takes a
+schema and returns a new one; untouched parts (and their key order) stay as
+they were, so a builder can keep the JSON text as its source of truth.
+
+- **Fields:** `addField`, `updateField`, `moveField`, `duplicateField`,
+  `renameField` (also rewrites every reference: conditions, `$field`
+  operands, `computed.inputs`, `optionsSource.dependsOn`, effects, rules),
+  `removeField` (also prunes references so the result still passes
+  `validateSchema`), `findReferences`, `checkFieldName`, `suggestName`,
+  `checkOptionValue`.
+- **Steps:** `addStep`, `removeStep`, `moveStep`, `wrapInSteps`,
+  `unwrapSteps`, `captureStepSnapshot` / `restoreStepSnapshot`.
+- **Conditions:** `addCondition`, `updateCondition`, `removeCondition`,
+  `changeOperator`, `buildCondition`, `wrapInGroup`, `unwrapGroup`,
+  `toggleOperand`, `getNode` / `setNode`, `classify`.
+- **Text and history:** `parseSchemaText`, `serialize`, `createHistory`.
+
+Fields are addressed by `{ loc, index }`, where `loc` says which list they are
+in (`ROOT`, a step, or rows of an array field):
+
+```ts
+import { ROOT, duplicateField, renameField } from "schema-form-engine/builder";
+
+let next = duplicateField(schema, { loc: ROOT, index: 0 }); // "email" → copy "emailCopy" right after it
+next = renameField(next, { loc: ROOT, index: 1 }, "backupEmail").schema;
+```
+
+`duplicateField` deep-copies the field's settings. References the field makes
+to itself follow the copy, and an explicit `layout` or section that lists the
+original also lists the copy.
+
 ## Edit mode (prefilling values)
 
 The same form renders create and edit. Both prefill props are **merged over the
