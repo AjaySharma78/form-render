@@ -45,3 +45,13 @@ export function coerceByType(field: Field, value: unknown): unknown {
   }
   return value;
 }
+
+/**
+ * The value reported to onFieldChange / onFieldBlur: what the field holds after
+ * the mask is removed and the type converted, with an emptied number as
+ * `undefined` (the form keeps "" internally; see coerceByType).
+ */
+export function eventValue(field: Field, value: unknown): unknown {
+  if (NUMERIC_TYPES.has(field.type) && (value === "" || value === null)) return undefined;
+  return value;
+}

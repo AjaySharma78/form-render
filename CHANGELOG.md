@@ -16,6 +16,15 @@
   optional in `peerDependenciesMeta` (see the note above).
 
 ### Added
+- **`onFieldChange(name, value)` and `onFieldBlur(name, value, error)`** props
+  on `FormRender`, to save each answer as it is given. Values are final (mask
+  removed, type converted); row fields report their full path
+  (`contacts.0.phone`); adding, removing or moving a row reports the array
+  once with the whole list; `error` is the message the field shows after its
+  blur validation. Not called on mount, for defaults, for `values` changes,
+  draft restores or engine-written values. The callbacks reach fields through
+  a stable dispatcher, so new functions on each render re-render nothing.
+  `onSubmit` stays required.
 - **`schema-form-engine/core`**: a React-free entry (ESM, CJS, types, no
   `"use client"`) with `compileZod`, `validateSchema`, `buildDefaults`,
   `emptyRowFor`, `getSteps`, `allFields`, `diffSchemas`, the condition helpers,

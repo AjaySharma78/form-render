@@ -26,7 +26,7 @@ import type {
   ValidatorMap,
 } from "../types";
 import { cn } from "../utils/cn";
-import { FormRenderProvider, useFormRenderContext } from "./context";
+import { FormRenderProvider, useFormRenderContext, type FieldEvents } from "./context";
 import { defaultSlots } from "./defaultSlots";
 import { StepBody } from "./StepBody";
 
@@ -36,6 +36,23 @@ export interface FormRenderProps<TValues extends FormValues = FormValues> {
   onSubmit: (values: TValues) => void | SubmitResult | Promise<void | SubmitResult>;
   onReset?: () => void;
   onAction?: (action: string, values: TValues) => void;
+  /**
+   * Called after the person changes a field — use it to save each answer as
+   * it is given. `value` is final: mask removed, type converted (an emptied
+   * number is `undefined`). Inside array rows `name` is the full path
+   * (`contacts.0.phone`); adding, removing or moving a row calls it once with
+   * the array's name and the whole list. Not called on mount, for default
+   * values, when `values` changes, when a draft is restored, or for values the
+   * engine writes itself (computed fields, effects, reset).
+   */
+  onFieldChange?: (name: string, value: unknown) => void;
+  /**
+   * Called when the person leaves a field, after its validation has run.
+   * `value` is final (as for onFieldChange); `error` is the message the field
+   * shows now, or undefined. Async validation (`asyncValidation`) reports
+   * later and is not included.
+   */
+  onFieldBlur?: (name: string, value: unknown, error: string | undefined) => void;
   resolvers?: ResolverMap;
   loaders?: LoaderMap;
   /** formulas for `computed` fields, keyed by `computed.formula` */
@@ -106,6 +123,8 @@ export function FormRender<TValues extends FormValues = FormValues>({
   onSubmit,
   onReset,
   onAction,
+  onFieldChange,
+  onFieldBlur,
   resolvers = EMPTY_RESOLVERS,
   loaders = EMPTY_LOADERS,
   formulas = EMPTY_FORMULAS,
@@ -167,6 +186,21 @@ export function FormRender<TValues extends FormValues = FormValues>({
 
   const clearDraft = usePersistence(schema, form, migrateDraft);
 
+  // latest callbacks behind a never-changing dispatcher (keeps the context
+  // value stable, so new inline callbacks don't re-render every field)
+  const onFieldChangeRef = useRef(onFieldChange);
+  const onFieldBlurRef = useRef(onFieldBlur);
+  onFieldChangeRef.current = onFieldChange;
+  onFieldBlurRef.current = onFieldBlur;
+  const fieldEvents = useMemo<FieldEvents>(
+    () => ({
+      change: (name, value) => onFieldChangeRef.current?.(name, value),
+      blur: (name, value, error) => onFieldBlurRef.current?.(name, value, error),
+      wantsBlur: () => !!onFieldBlurRef.current,
+    }),
+    [],
+  );
+
   // stable context value so fields don't re-render on unrelated parent renders
   const contextValue = useMemo(
     () => ({
@@ -182,6 +216,7 @@ export function FormRender<TValues extends FormValues = FormValues>({
       t,
       slots: mergedSlots,
       classNames: schema.classNames,
+      fieldEvents,
     }),
     [
       components,
@@ -194,6 +229,7 @@ export function FormRender<TValues extends FormValues = FormValues>({
       t,
       mergedSlots,
       schema,
+      fieldEvents,
     ],
   );
 
